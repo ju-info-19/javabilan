@@ -1,0 +1,129 @@
+
+---
+
+## 📄 FICHIER 18: database/procedures.sql
+
+```sql
+-- =====================================================
+-- PROCÉDURES STOCKÉES - Smart Clinic Management System
+-- =====================================================
+
+-- 1. GetDailyAppointmentReportByDoctor
+-- Rapport quotidien des rendez-vous pour un médecin
+
+DELIMITER //
+
+CREATE PROCEDURE GetDailyAppointmentReportByDoctor(
+    IN p_doctor_id BIGINT,
+    IN p_date DATE
+)
+BEGIN
+    SELECT 
+        a.id AS appointment_id,
+        p.first_name AS patient_first_name,
+        p.last_name AS patient_last_name,
+        p.phone AS patient_phone,
+        a.appointment_time,
+        a.status,
+        a.reason
+    FROM appointment a
+    INNER JOIN patient p ON a.patient_id = p.id
+    WHERE a.doctor_id = p_doctor_id 
+      AND DATE(a.appointment_time) = p_date
+    ORDER BY a.appointment_time ASC;
+END //
+
+DELIMITER ;
+
+-- =====================================================
+
+-- 2. GetDoctorWithMostPatientsByMonth
+-- Médecin avec le plus de patients dans un mois donné
+
+DELIMITER //
+
+CREATE PROCEDURE GetDoctorWithMostPatientsByMonth(
+    IN p_year INT,
+    IN p_month INT
+)
+BEGIN
+    SELECT 
+        d.id AS doctor_id,
+        d.first_name,
+        d.last_name,
+        d.specialization,
+        COUNT(DISTINCT a.patient_id) AS patient_count
+    FROM doctor d
+    INNER JOIN appointment a ON d.id = a.doctor_id
+    WHERE YEAR(a.appointment_time) = p_year 
+      AND MONTH(a.appointment_time) = p_month
+      AND a.status != 'CANCELLED'
+    GROUP BY d.id, d.first_name, d.last_name, d.specialization
+    ORDER BY patient_count DESC
+    LIMIT 1;
+END //
+
+DELIMITER ;
+
+-- =====================================================
+
+-- 3. GetDoctorWithMostPatientsByYear
+-- Médecin avec le plus de patients dans l'année
+
+DELIMITER //
+
+CREATE PROCEDURE GetDoctorWithMostPatientsByYear(
+    IN p_year INT
+)
+BEGIN
+    SELECT 
+        d.id AS doctor_id,
+        d.first_name,
+        d.last_name,
+        d.specialization,
+        COUNT(DISTINCT a.patient_id) AS unique_patients,
+        COUNT(a.id) AS total_appointments
+    FROM doctor d
+    INNER JOIN appointment a ON d.id = a.doctor_id
+    WHERE YEAR(a.appointment_time) = p_year
+      AND a.status != 'CANCELLED'
+    GROUP BY d.id, d.first_name, d.last_name, d.specialization
+    ORDER BY unique_patients DESC
+    LIMIT 1;
+END //
+
+DELIMITER ;
+
+-- =====================================================
+
+-- 4. GetAppointmentsByPatient (Procédure supplémentaire)
+
+DELIMITER //
+
+CREATE PROCEDURE GetAppointmentsByPatient(
+    IN p_patient_id BIGINT
+)
+BEGIN
+    SELECT 
+        a.id,
+        d.first_name AS doctor_first_name,
+        d.last_name AS doctor_last_name,
+        d.specialization,
+        a.appointment_time,
+        a.status,
+        a.reason
+    FROM appointment a
+    INNER JOIN doctor d ON a.doctor_id = d.id
+    WHERE a.patient_id = p_patient_id
+    ORDER BY a.appointment_time DESC;
+END //
+
+DELIMITER ;
+
+-- =====================================================
+
+-- Test des procédures
+-- CALL GetDailyAppointmentReportByDoctor(1, '2024-01-15');
+-- CALL GetDoctorWithMostPatientsByMonth(2024, 1);
+-- CALL GetDoctorWithMostPatientsByYear(2024);
+-- CALL GetAppointmentsByPatient(1);
